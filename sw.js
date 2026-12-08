@@ -1,0 +1,9 @@
+/* Build b2d929e6711fa693. This worker caches app code only, never API responses or PINs. */
+const VERSION='b2d929e6711fa693';
+const PREFIX='worshiplibrary-app:'+new URL(self.registration.scope).pathname+':';
+const CACHE=PREFIX+VERSION;
+const ASSETS=['./index.html','./update.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(ASSETS)})())});
+self.addEventListener('activate',event=>{event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})())});
+self.addEventListener('fetch',event=>{const url=new URL(event.request.url),scope=new URL(self.registration.scope);if(event.request.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;const allowed=ASSETS.some(path=>new URL(path,scope).pathname===url.pathname);if(event.request.mode==='navigate'&&(url.pathname===scope.pathname||url.pathname===scope.pathname+'index.html')){event.respondWith((async()=>{const cache=await caches.open(CACHE);return await cache.match(new URL('./index.html',scope).href)||fetch(event.request)})());return}if(allowed)event.respondWith((async()=>{const cache=await caches.open(CACHE);return await cache.match(event.request,{ignoreSearch:true})||fetch(event.request)})())});
+self.addEventListener('message',event=>{if(event.data?.type==='STATUS')event.waitUntil((async()=>{const cache=await caches.open(CACHE);const entries=await Promise.all(ASSETS.map(path=>cache.match(new URL(path,self.registration.scope).href)));event.ports[0]?.postMessage({ready:entries.every(Boolean),version:VERSION})})());if(event.data?.type==='ACTIVATE')self.skipWaiting()});
